@@ -458,7 +458,7 @@
         r.cases.forEach((c) => {
           const row = el('div', 'flex items-center justify-between gap-4 bg-surface-container-low rounded-xl px-4 py-3');
           const info = el('div', 'min-w-0');
-          info.append(el('p', 'text-sm font-bold text-on-surface', 'Case ' + c.case_number + ' · Cat ' + c.category),
+          info.append(el('p', 'text-sm font-bold text-on-surface', 'Case ' + c.case_number + ' · ' + c.category),
                       el('p', 'text-[11px] text-on-surface-variant', c.date + (c.barangay ? ' · ' + c.barangay : '')));
           const side = el('div', 'flex items-center gap-3 shrink-0');
           side.append(el('span', 'px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider whitespace-nowrap ' + (statusStyle[c.status] || ''), c.status));

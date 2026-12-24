@@ -250,7 +250,7 @@
                     </div>
                     <div class="md:col-span-2 space-y-2">
                         <label class="text-xs font-semibold text-on-surface-variant ml-1">Age</label>
-                        <input type="text" name="age" id="age" class="w-full bg-surface-container border-none rounded-lg px-4 py-3 text-on-surface-variant italic" placeholder="Calculated" readonly />
+                        <input type="text" name="age" id="age" class="w-full bg-surface-container border-none rounded-lg px-4 py-3 text-on-surface-variant italic pointer-events-none select-none" placeholder="Calculated" readonly tabindex="-1" />
                         <p id="ageError" class="text-[10px] text-error hidden mt-1">Age must be 0 to 125.</p>
                     </div>
                     <div class="md:col-span-3 space-y-2">

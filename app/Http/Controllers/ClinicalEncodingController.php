@@ -88,10 +88,10 @@ class ClinicalEncodingController extends Controller
         }
 
         $case = DB::table('bite_cases')->where('bite_case_id', $biteCaseId)->first();
-        Audit::log('case_claimed', "Claimed case #{$case->case_number} of patient {$case->patient_id}");
+        Audit::log('case_claimed', "Started serving case #{$case->case_number} of patient {$case->patient_id}");
 
         return redirect()->route('healthworker.clinical-encoding', ['bite_case_id' => $biteCaseId])
-            ->with('status', 'Case claimed. It is now yours and hidden from other Health Workers.');
+            ->with('status', 'You are now serving this case. It is yours and hidden from other Health Workers.');
     }
 
     /** Give a case back to the pool. Only its owner can do this, and finished cases stay put. */
@@ -106,11 +106,11 @@ class ClinicalEncodingController extends Controller
             ->update(['assigned_health_worker_id' => null]);
 
         if ($released === 1) {
-            Audit::log('case_released', "Released case #{$case->case_number} of patient {$case->patient_id} back to the unclaimed pool");
+            Audit::log('case_released', "Released case #{$case->case_number} of patient {$case->patient_id} back to Unserved Cases");
         }
 
         return redirect()->route('healthworker.dashboard')
-            ->with('status', $released === 1 ? 'Case released. Other Health Workers can now claim it.' : 'Finished cases cannot be released.');
+            ->with('status', $released === 1 ? 'Case released. Other Health Workers can now serve it.' : 'Finished cases cannot be released.');
     }
 
     /** A case that is assigned to the logged-in health worker, or a 404. */
@@ -708,7 +708,7 @@ class ClinicalEncodingController extends Controller
                 'at' => \Carbon\Carbon::parse($v->date_verified),
                 'type' => 'verified',
                 'title' => 'New Case Verified',
-                'text' => $v->patient_name . ' (Cat ' . $v->category . ') is ready for clinical encoding.',
+                'text' => $v->patient_name . ' (' . $v->category . ') is ready for clinical encoding.',
             ];
         }
         $doses = $notPast($this->handedOff(DB::table('bite_section7_immunization as s7')

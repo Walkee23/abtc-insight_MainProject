@@ -346,7 +346,7 @@
                                 </td>
                                 <td class="px-4 sm:px-6 py-5 text-center">
                                     <span
-                                        class="{{ $catStyle }} px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-tight whitespace-nowrap">Cat {{ $c->category }}</span>
+                                        class="{{ $catStyle }} px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-tight whitespace-nowrap">{{ $c->category }}</span>
                                 </td>
                                 <td class="px-4 sm:px-6 py-5">
                                     <div class="text-xs space-y-1 whitespace-nowrap">

@@ -94,8 +94,10 @@ class StaffController extends Controller
         } else {
             $regDate = now()->format('Ymd');
             $dob = \Carbon\Carbon::parse($p['dob'])->format('Ymd');
-            $count = DB::table('patients')->where('patient_id', 'LIKE', "CEB-{$regDate}-{$dob}-%")->count();
-            $patientId = "CEB-{$regDate}-{$dob}-" . str_pad((string) ($count + 1), 3, '0', STR_PAD_LEFT);
+            // Highest sequence, not a count: a deleted patient leaves a gap
+            $last = (int) DB::table('patients')->where('patient_id', 'LIKE', "CEB-{$regDate}-{$dob}-%")
+                ->max(DB::raw("CAST(SUBSTRING_INDEX(patient_id, '-', -1) AS UNSIGNED)"));
+            $patientId = "CEB-{$regDate}-{$dob}-" . str_pad((string) ($last + 1), 3, '0', STR_PAD_LEFT);
 
             DB::table('patients')->insert([
                 'patient_id'        => $patientId,

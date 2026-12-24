@@ -28,7 +28,19 @@ class AdminController extends Controller
     $staffCount         = DB::table('users')->where('role', 'Staff')->count();
 
     // 2. Users list
-    $users = DB::table('users')->orderByDesc('created_at')->get();
+    $users = DB::table('users')
+        ->select('user_id', 'username', 'full_name', 'role', 'barangay_assignment', 'created_at')
+        ->selectSub(DB::table('bhw_referral_info')->selectRaw('COUNT(*)')->whereColumn('bhw_user_id', 'users.user_id'), 'referral_count')
+        ->selectSub(DB::table('bite_cases')->selectRaw('COUNT(*)')->whereColumn('assigned_health_worker_id', 'users.user_id'), 'case_count')
+        ->orderByDesc('created_at')
+        ->get();
+    $patientsCount = DB::table('patients')->count();
+
+    // Last sign-in per user, from the audit log (users.last_login is never written)
+    $lastSignIns = Schema::hasTable('audit_logs')
+        ? DB::table('audit_logs')->where('action', 'login')->whereNotNull('user_id')
+            ->groupBy('user_id')->selectRaw('user_id, MAX(created_at) as at')->pluck('at', 'user_id')
+        : collect();
 
     // Recently active (base sa last_login)
     $activeUsers = DB::table('users')
@@ -53,6 +65,8 @@ class AdminController extends Controller
         'bhwCount',   
         'staffCount',
         'users',
+        'patientsCount',
+        'lastSignIns',
         'activeUsers',
         'systemLogs'
     ));

@@ -148,7 +148,8 @@ class SystemToolsController extends Controller
 
     private const CATEGORIES = [
         'auth' => ['login', 'login_failed', 'logout'],
-        'users' => ['user_created'],
+        'users' => ['user_created', 'user_updated', 'user_deleted'],
+        'patients' => ['patient_deleted'],
         'backup' => ['backup_manual', 'backup_auto', 'backup_failed', 'backup_deleted', 'backup_downloaded', 'backup_settings'],
         'forecast' => ['forecast_saved'],
     ];

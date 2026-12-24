@@ -91,7 +91,7 @@ class BiteCaseImporter
     private array $caseNo = [];
     /** @var array<string,int> queue date => last H-number used */
     private array $queueSeq = [];
-    /** @var array<string,int> "CEB-reg-dob" => patients using that prefix */
+    /** @var array<string,int> "CEB-reg-dob" => highest sequence used with that prefix */
     private array $patientSeq = [];
 
     public function __construct(bool $dryRun = false)
@@ -667,7 +667,8 @@ class BiteCaseImporter
         if ($isNew) {
             $prefix = 'CEB-' . str_replace('-', '', $day) . '-' . str_replace('-', '', $r['dob']);
             if (!isset($this->patientSeq[$prefix])) {
-                $this->patientSeq[$prefix] = DB::table('patients')->where('patient_id', 'like', $prefix . '-%')->count();
+                $this->patientSeq[$prefix] = (int) DB::table('patients')->where('patient_id', 'like', $prefix . '-%')
+                    ->max(DB::raw("CAST(SUBSTRING_INDEX(patient_id, '-', -1) AS UNSIGNED)"));
             }
             $patientId = $prefix . '-' . str_pad((string) ($this->patientSeq[$prefix] + 1), 3, '0', STR_PAD_LEFT);
             DB::table('patients')->insert([

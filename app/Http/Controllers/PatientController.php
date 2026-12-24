@@ -452,12 +452,12 @@ class PatientController extends Controller
 
             // 2. Queue entry
             $prefix = $isPriority ? 'P' : 'N';
-            $countToday = DB::table('inflow_general_particulars')
+            $lastToday = (int) DB::table('inflow_general_particulars')
                 ->where('queue_date', $queueDate)
                 ->where('queue_id', 'LIKE', $prefix . '%')
                 ->lockForUpdate()
-                ->count();
-            $queueId = $prefix . ($countToday + 1);
+                ->max(DB::raw('CAST(SUBSTRING(queue_id, 2) AS UNSIGNED)'));
+            $queueId = $prefix . ($lastToday + 1);
 
             $inflowRecordId = DB::table('inflow_general_particulars')->insertGetId([
                 'queue_id'          => $queueId,
@@ -529,11 +529,12 @@ class PatientController extends Controller
         $today = now()->format('Ymd');
         $dob = \Carbon\Carbon::parse($dateOfBirth)->format('Ymd');
 
-        $countToday = DB::table('patients')
+        // Highest sequence, not a count: a deleted patient leaves a gap
+        $lastToday = (int) DB::table('patients')
             ->where('patient_id', 'LIKE', "CEB-{$today}-%")
-            ->count();
+            ->max(DB::raw("CAST(SUBSTRING_INDEX(patient_id, '-', -1) AS UNSIGNED)"));
 
-        $seq = str_pad((string) ($countToday + 1), 4, '0', STR_PAD_LEFT);
+        $seq = str_pad((string) ($lastToday + 1), 4, '0', STR_PAD_LEFT);
 
         return "CEB-{$today}-{$dob}-{$seq}";
     }

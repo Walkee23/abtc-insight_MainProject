@@ -9,10 +9,11 @@ use App\Support\XlsxReader;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Admin > User & System Management tools: database backups, the auto-backup schedule,
@@ -32,12 +33,12 @@ class SystemToolsController extends Controller
 
     private function backupRows(): array
     {
-        return array_map(fn ($f) => [
+        return array_map(fn($f) => [
             'name' => $f['name'],
             'size' => DatabaseBackup::humanSize($f['size']),
             'modified' => $f['modified']->format('M d, Y g:i A'),
             'type' => $f['type'],
-            'download' => route('admin.system.backups.download', $f['name']),
+            'download' => route('admin.system.backups.download', ['file' => $f['name']]),
         ], DatabaseBackup::list());
     }
 
@@ -62,20 +63,21 @@ class SystemToolsController extends Controller
 
         return response()->json([
             'message' => 'Backup created (' . DatabaseBackup::humanSize($result['size']) . ', ' . $result['tables'] . ' tables).',
-            'download' => route('admin.system.backups.download', $result['name']),
+            'download' => route('admin.system.backups.download', ['file' => $result['name']]),
             'backups' => $this->backupRows(),
         ]);
     }
 
-    public function downloadBackup(string $file)
+    public function downloadBackup(Request $request)
     {
         $this->admin();
+        $file = (string) $request->query('file', '');
         $path = DatabaseBackup::resolve($file);
         abort_unless($path, 404);
 
         Audit::log('backup_downloaded', "Downloaded backup {$file}");
 
-        return response()->download($path, $file, ['Content-Type' => 'application/sql']);
+        return Storage::download($path, $file, ['Content-Type' => 'application/sql']);
     }
 
     public function deleteBackup(string $file): JsonResponse
@@ -84,7 +86,7 @@ class SystemToolsController extends Controller
         $path = DatabaseBackup::resolve($file);
         abort_unless($path, 404);
 
-        File::delete($path);
+        Storage::delete($path);
         Audit::log('backup_deleted', "Deleted backup {$file}");
 
         return response()->json(['message' => 'Backup deleted.', 'backups' => $this->backupRows()]);
@@ -296,6 +298,7 @@ class SystemToolsController extends Controller
     public function importCases(Request $request): JsonResponse
     {
         $this->admin();
+        $startedAt = microtime(true);
 
         // answered by hand: this app only renders JSON errors for api/* routes, so validate() would redirect
         $path = $this->importPath($request->input('upload_id'));
@@ -317,21 +320,38 @@ class SystemToolsController extends Controller
             $result = (new BiteCaseImporter($checkOnly))
                 ->forYear(BiteCaseImporter::yearFromFilename($name))
                 ->import(new XlsxReader($path, $ext));
-        } catch (\InvalidArgumentException|\RuntimeException $e) {
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
             @unlink($path);
             return response()->json(['message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             report($e);
-            return response()->json(['message' => 'The import stopped because of an unexpected error. Nothing was saved.'], 500);
+            $elapsed = round(microtime(true) - $startedAt, 2);
+            $memMb = round(memory_get_peak_usage(true) / 1048576, 1);
+            return response()->json([
+                'message' => sprintf(
+                    'Import error after %ss (Peak RAM: %s MB): [%s] %s in %s:%d',
+                    $elapsed,
+                    $memMb,
+                    class_basename($e),
+                    $e->getMessage(),
+                    basename($e->getFile()),
+                    $e->getLine()
+                ),
+            ], 500);
         }
 
         if (!$checkOnly) {
             @unlink($path);
         }
 
+        if (!$checkOnly && ($result['imported'] ?? 0) > 0) {
+            Artisan::call('inflow:summarize', ['--backfill' => true]);
+        }
+
         $result['error_count'] = count($result['errors']);
         $result['errors'] = array_slice($result['errors'], 0, 100);
         $result['file'] = $name;
+        $result['elapsed_seconds'] = round(microtime(true) - $startedAt, 2);
 
         if ($checkOnly) {
             Audit::log('import_check', "Checked bite case file \"{$name}\": {$result['imported']} rows ready, {$result['duplicates']} already in the system, {$result['failed']} with problems (nothing saved)");

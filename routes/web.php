@@ -16,6 +16,7 @@ use App\Http\Controllers\ForecastingController;
 use App\Http\Controllers\SystemToolsController;
 use App\Http\Controllers\ItDashboardController;
 use App\Http\Controllers\GisMapController;
+use App\Http\Controllers\UserManagementController;
 use Illuminate\Http\Request;
 
 Route::get('/', function () {
@@ -68,10 +69,10 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         $request->validate([
             'username'            => 'required|string|max:50|unique:users,username',
             'full_name'           => 'required|string|max:100',
-            'role'                => 'required|string',
+            'role'                => ['required', \Illuminate\Validation\Rule::in(UserManagementController::ROLES)],
             'password'            => 'required|min:6',
             'barangay_assignment' => 'nullable|string|max:100',
-        ]);
+        ], ['role.in' => 'Please choose a valid role. Only one Admin account is allowed.']);
 
         DB::table('users')->insert([
             'username'            => $request->username,
@@ -87,6 +88,13 @@ Route::prefix('admin')->middleware('admin')->group(function () {
 
         return redirect()->route('admin.usm')->with('success', 'User account created successfully!');
     })->name('admin.store-user');
+
+    // Edit / delete user accounts, and the patient list
+    Route::put('/system-management/users/{userId}', [UserManagementController::class, 'updateUser'])->whereNumber('userId')->name('admin.users.update');
+    Route::delete('/system-management/users/{userId}', [UserManagementController::class, 'deleteUser'])->whereNumber('userId')->name('admin.users.delete');
+    Route::get('/system-management/patients', [UserManagementController::class, 'patients'])->name('admin.patients');
+    Route::get('/system-management/patients/{patientId}', [UserManagementController::class, 'showPatient'])->name('admin.patients.show');
+    Route::delete('/system-management/patients/{patientId}', [UserManagementController::class, 'deletePatient'])->name('admin.patients.delete');
 
     // System tools (Admin only, enforced in the controller): backups, auto-backup, audit logs, import
     Route::prefix('system')->group(function () {
@@ -241,12 +249,12 @@ Route::post('/patient/new-submit', function (Request $request) {
     $prefix = $isPriority ? 'P' : 'N';
     $queueDate = now()->toDateString();
 
-    // Count today's registrations with this prefix to build the next queue number (resets daily)
-    $countToday = DB::table('inflow_general_particulars')
+    // Highest queue number of today with this prefix (resets daily). Not a count: a deleted patient leaves a gap
+    $lastToday = (int) DB::table('inflow_general_particulars')
         ->where('queue_date', $queueDate)
         ->where('queue_id', 'LIKE', $prefix . '%')
-        ->count();
-    $queueId = $prefix . ($countToday + 1);
+        ->max(DB::raw('CAST(SUBSTRING(queue_id, 2) AS UNSIGNED)'));
+    $queueId = $prefix . ($lastToday + 1);
 
     // Section I: General Particulars
     $inflowRecordId = DB::table('inflow_general_particulars')->insertGetId([

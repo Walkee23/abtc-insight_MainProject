@@ -113,6 +113,11 @@ class ClinicalEncodingController extends Controller
             ->with('status', $released === 1 ? 'Case released. Other Health Workers can now claim it.' : 'Finished cases cannot be released.');
     }
 
+    private function logSection(string $section, object $case, bool $isDraft, string $extra = ''): void
+    {
+        Audit::log('section_saved', "Saved Section {$section}" . ($isDraft ? ' as draft' : '') . " for case #{$case->case_number} of patient {$case->patient_id}{$extra}");
+    }
+
     /** A case that is assigned to the logged-in health worker, or a 404. */
     private function ownCase($biteCaseId)
     {
@@ -234,6 +239,8 @@ class ClinicalEncodingController extends Controller
                 'category' => $category,
             ]);
         }
+
+        $this->logSection('VI (Wound Description)', $case, $isDraft, $category !== $case->category ? "; category changed from {$case->category} to {$category}" : '');
 
         if ($isDraft) {
             return back()->with('status', 'Section VI saved as draft.');
@@ -444,6 +451,17 @@ class ClinicalEncodingController extends Controller
             DB::table('bite_cases')->where('bite_case_id', $biteCaseId)->update(['return_dose_day' => null, 'returned_at' => null]);
         }
 
+        // name the doses that this save added, changed or removed
+        $doses = [];
+        foreach ([0, 3, 7, 14, 28] as $day) {
+            $before = substr((string) ($existing->{'day' . $day . '_date'} ?? ''), 0, 10);
+            $after = substr((string) ($validated['day' . $day . '_date'] ?? ''), 0, 10);
+            if ($before !== $after) {
+                $doses[] = "Day {$day} " . ($after === '' ? 'removed' : "given {$after}");
+            }
+        }
+        $this->logSection('VII (Immunization)', $case, $isDraft, $doses ? '; ' . implode(', ', $doses) : '');
+
         if ($isDraft) {
             return back()->with('status', 'Section VII saved as draft.');
         }
@@ -468,7 +486,7 @@ class ClinicalEncodingController extends Controller
 
     public function storeSectionVIII(Request $request, $biteCaseId)
     {
-        $this->ownCase($biteCaseId);
+        $case = $this->ownCase($biteCaseId);
 
         // Nothing is required in this section; a draft just stays on the page
         $isDraft = $request->input('action') === 'draft';
@@ -482,6 +500,8 @@ class ClinicalEncodingController extends Controller
             ['bite_case_id' => $biteCaseId],
             $validated
         );
+
+        $this->logSection('VIII (Remarks)', $case, $isDraft);
 
         if ($isDraft) {
             return back()->with('status', 'Section VIII saved as draft.');
@@ -507,7 +527,7 @@ class ClinicalEncodingController extends Controller
 
     public function storeSectionIX(Request $request, $biteCaseId)
     {
-        $this->ownCase($biteCaseId);
+        $case = $this->ownCase($biteCaseId);
 
         // The notes are optional and can be left blank, even when finalizing
         $isDraft = $request->input('action') === 'draft';
@@ -522,6 +542,8 @@ class ClinicalEncodingController extends Controller
             ['bite_case_id' => $biteCaseId],
             $validated
         );
+
+        $this->logSection('IX (Progress Notes)', $case, $isDraft);
 
         if ($isDraft) {
             return back()->with('status', 'Section IX saved as draft.');
@@ -551,6 +573,10 @@ class ClinicalEncodingController extends Controller
             // when the patient registers for it)
             DB::table('bite_cases')->where('bite_case_id', $biteCaseId)->update(['visit_completed_at' => now()]);
         }
+
+        Audit::log($nextDose === null ? 'case_completed' : 'visit_finalized', $nextDose === null
+            ? "Completed case #{$case->case_number} of patient {$case->patient_id}"
+            : "Finalized the visit for case #{$case->case_number} of patient {$case->patient_id}; next dose is Day {$nextDose}");
 
         $patientId = DB::table('bite_cases')->where('bite_case_id', $biteCaseId)->value('patient_id');
 

@@ -116,6 +116,7 @@ class PepComplianceController extends Controller
     public function export(Request $request)
     {
         $mine = $request->query('scope') !== 'all';
+        \App\Support\Audit::log('report_exported', 'Exported the PEP compliance list (' . ($mine ? 'own patients' : 'all patients') . ')');
 
         return response()->streamDownload(function () use ($mine) {
             $out = fopen('php://output', 'w');

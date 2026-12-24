@@ -90,7 +90,7 @@ class BiteCaseImporter
     private array $caseNo = [];
     /** @var array<string,int> queue date => last H-number used */
     private array $queueSeq = [];
-    /** @var array<string,int> "CEB-reg-dob" => patients using that prefix */
+    /** @var array<string,int> "CEB-reg-dob" => highest sequence used with that prefix */
     private array $patientSeq = [];
 
     /** @var array<int, array<string, mixed>> */
@@ -652,7 +652,8 @@ class BiteCaseImporter
                     $pos = strrpos((string) $r->patient_id, '-');
                     if ($pos !== false) {
                         $prefix = substr((string) $r->patient_id, 0, $pos);
-                        $this->patientSeq[$prefix] = ($this->patientSeq[$prefix] ?? 0) + 1;
+                        // highest sequence, not a count: a deleted patient leaves a gap
+                        $this->patientSeq[$prefix] = max($this->patientSeq[$prefix] ?? 0, (int) substr((string) $r->patient_id, $pos + 1));
                     }
                 }
             });

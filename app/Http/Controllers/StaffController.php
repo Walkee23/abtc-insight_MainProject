@@ -94,8 +94,10 @@ class StaffController extends Controller
         } else {
             $regDate = now()->format('Ymd');
             $dob = \Carbon\Carbon::parse($p['dob'])->format('Ymd');
-            $count = DB::table('patients')->where('patient_id', 'LIKE', "CEB-{$regDate}-{$dob}-%")->count();
-            $patientId = "CEB-{$regDate}-{$dob}-" . str_pad((string) ($count + 1), 3, '0', STR_PAD_LEFT);
+            // Highest sequence, not a count: a deleted patient leaves a gap
+            $last = (int) DB::table('patients')->where('patient_id', 'LIKE', "CEB-{$regDate}-{$dob}-%")
+                ->max(DB::raw("CAST(SUBSTRING_INDEX(patient_id, '-', -1) AS UNSIGNED)"));
+            $patientId = "CEB-{$regDate}-{$dob}-" . str_pad((string) ($last + 1), 3, '0', STR_PAD_LEFT);
 
             DB::table('patients')->insert([
                 'patient_id'        => $patientId,
@@ -257,6 +259,8 @@ class StaffController extends Controller
                 ->where('referral_id', $referral->referral_id)
                 ->update(['status' => 'Received', 'updated_at' => now()]);
 
+            Audit::log('patient_verified', "Verified BHW referral {$referral->reference_no} of {$referral->patient_name} ({$patientId})");
+
             return redirect()->route('staff.patient-verification')
                 ->with('success', $this->verifiedMessage($patientId, $returning, $caseNumber, 'Referral verified. The patient is now in Case Encoding.'));
         });
@@ -300,6 +304,8 @@ class StaffController extends Controller
         DB::table('inflow_general_particulars')
             ->where('inflow_record_id', $inflow_record_id)
             ->update(['status' => 'Verified']);
+
+        Audit::log('patient_verified', "Verified attendance of {$inflow->patient_name} ({$patientId}), queue {$inflow->queue_id}");
 
         return redirect()->route('staff.patient-verification')
             ->with('success', $this->verifiedMessage($patientId, $returning, $caseNumber, 'Patient verified and moved to Case Encoding.'));
@@ -540,6 +546,9 @@ class StaffController extends Controller
                 ]
             );
 
+            $caseNo = $biteCase->case_number ?? $caseNumber;
+            Audit::log($isComplete ? 'case_encoded' : 'case_draft', ($isComplete ? 'Completed Case Encoding' : 'Saved Case Encoding progress') . " for case #{$caseNo} of patient {$patient->patient_id}" . ($isComplete ? ' and sent it to the Health Workers' : ''));
+
             if ($isComplete) {
                 DB::table('inflow_general_particulars')
                     ->where('inflow_record_id', $inflow_record_id)
@@ -690,6 +699,8 @@ class StaffController extends Controller
         DB::table('inflow_general_particulars')
             ->where('inflow_record_id', $inflow_record_id)
             ->update(['status' => 'Verified']);
+
+        Audit::log('patient_verified', "Called and verified {$inflow->patient_name} ({$patientId}), queue {$inflow->queue_id}");
 
         return redirect()->route('staff.dashboard')
             ->with('success', $this->verifiedMessage($patientId, $returning, $caseNumber, "Patient {$inflow->patient_name} verified! Ticket removed from queue and ready for Case Encoding."));

@@ -207,6 +207,7 @@ public function generateReport(Request $request)
     if (!in_array($filter, ['all', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly'])) {
         $filter = 'all';
     }
+    \App\Support\Audit::log('report_exported', "Opened the official report ({$filter})");
 
     $col = 'inflow_general_particulars.queue_date';
 
@@ -420,6 +421,7 @@ public function generateReport(Request $request)
         $ctx = $this->analyticsContext($request);
         $query = $this->analyticsQuery($request);
         $total = (clone $query)->count();
+        \App\Support\Audit::log('report_exported', "Exported the filtered analytics results ({$total} rows)");
 
         // Column widths (px), sized to the longest value in this export so nothing wraps or shows as ####
         // (Excel cannot auto-fit an HTML sheet, so the longest text is measured here instead).
@@ -897,6 +899,7 @@ public function generateReport(Request $request)
 public function exportMonthlyCsv(Request $request)
 {
     $year = (int) $request->get('year', date('Y'));
+    \App\Support\Audit::log('report_exported', "Exported the monthly report of {$year}");
 
     // Master list gikan sa config/barangays.php (wala usba)
     $masterList = array_keys(config('barangays'));
@@ -985,6 +988,7 @@ public function exportMonthlyCsv(Request $request)
     public function exportAnnualReport(Request $request)
 {
     $year = (int) $request->get('year', date('Y'));
+    \App\Support\Audit::log('report_exported', "Exported the annual report of {$year}");
 
     $blank = fn() => [
         'male' => 0, 'female' => 0, 'u15' => 0, 'o15' => 0,

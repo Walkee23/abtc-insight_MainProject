@@ -368,7 +368,6 @@
                                 class="w-full text-xs rounded-xl border-slate-200 focus:border-blue-600 focus:ring-blue-600 py-2.5 pl-3 pr-9">
                             <option value="Staff" @selected(old('role') === 'Staff')>Staff</option>
                             <option value="Health Worker" @selected(old('role') === 'Health Worker')>Health Worker</option>
-                            <option value="Admin" @selected(old('role') === 'Admin')>Admin</option>
                             <option value="BHW" @selected(old('role') === 'BHW')>BHW (Barangay Health Worker)</option>
                         </select>
                     </div>
@@ -511,13 +510,17 @@
                 <div class="px-6 pt-4 flex flex-wrap items-center gap-3">
                     <div class="flex items-center bg-slate-100 rounded-xl px-3 py-2 flex-1 min-w-[220px]">
                         <span class="material-symbols-outlined text-slate-400 text-[18px]">search</span>
-                        <input id="auditSearch" type="text" placeholder="Search user, action, details or IP..." class="bg-transparent border-none focus:ring-0 text-xs w-full py-0" />
+                        <input id="auditSearch" type="text" placeholder="Search user, role, action, details or IP..." class="bg-transparent border-none focus:ring-0 text-xs w-full py-0" />
                     </div>
                     <select id="auditCategory" class="min-w-[170px] text-xs font-semibold text-slate-700 rounded-xl border-slate-200 focus:border-blue-600 focus:ring-blue-600 py-2.5 pl-3 pr-10 cursor-pointer">
                         <option value="">All activity</option>
                         <option value="auth">Sign-ins</option>
                         <option value="users">User accounts</option>
                         <option value="patients">Patients</option>
+                        <option value="cases">Bite cases</option>
+                        <option value="referrals">BHW referrals</option>
+                        <option value="sms">SMS</option>
+                        <option value="reports">Reports</option>
                         <option value="backup">Backups</option>
                         <option value="forecast">Forecasts</option>
                     </select>
@@ -621,6 +624,7 @@
                             @foreach(\App\Http\Controllers\UserManagementController::ROLES as $role)
                                 <option value="{{ $role }}">{{ $role === 'BHW' ? 'BHW (Barangay Health Worker)' : $role }}</option>
                             @endforeach
+                            <option value="Admin" id="editRoleAdmin" hidden>Admin</option>
                         </select>
                         <p id="editRoleNote" class="hidden text-[11px] text-slate-400 mt-1">You cannot change the role of your own account.</p>
                     </div>
@@ -918,6 +922,25 @@
                 backup_settings: ['Backup settings', 'bg-violet-100 text-violet-700'],
                 forecast_saved: ['Forecast saved', 'bg-sky-100 text-sky-700'],
                 case_discharged: ['Case discharged', 'bg-emerald-100 text-emerald-700'],
+                patient_verified: ['Patient verified', 'bg-emerald-100 text-emerald-700'],
+                returning_checkin: ['Patient check-in', 'bg-slate-100 text-slate-600'],
+                philhealth_verified: ['PhilHealth check', 'bg-sky-100 text-sky-700'],
+                queue_remove: ['No show', 'bg-amber-100 text-amber-700'],
+                case_encoded: ['Case encoded', 'bg-emerald-100 text-emerald-700'],
+                case_draft: ['Encoding draft', 'bg-slate-100 text-slate-600'],
+                case_claimed: ['Case claimed', 'bg-blue-100 text-blue-700'],
+                case_released: ['Case released', 'bg-amber-100 text-amber-700'],
+                section_saved: ['Section saved', 'bg-sky-100 text-sky-700'],
+                visit_finalized: ['Visit finalized', 'bg-emerald-100 text-emerald-700'],
+                case_completed: ['Case completed', 'bg-emerald-100 text-emerald-700'],
+                import_check: ['Import check', 'bg-slate-100 text-slate-600'],
+                import_cases: ['Cases imported', 'bg-blue-100 text-blue-700'],
+                referral_created: ['Referral sent', 'bg-blue-100 text-blue-700'],
+                referral_printed: ['Referral print', 'bg-slate-100 text-slate-600'],
+                sms_test: ['Test SMS', 'bg-sky-100 text-sky-700'],
+                sms_run: ['SMS run', 'bg-sky-100 text-sky-700'],
+                sms_retry: ['SMS retry', 'bg-sky-100 text-sky-700'],
+                report_exported: ['Report', 'bg-violet-100 text-violet-700'],
             };
             let auditPage = 1, auditLast = 1, searchTimer;
 
@@ -946,7 +969,10 @@
                         const [label, cls] = ACTIONS[l.action] || [l.action, 'bg-slate-100 text-slate-600'];
                         const badge = el('span', 'px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ' + cls, label);
                         const actionTd = el('td', 'py-3 pr-4'); actionTd.append(badge);
-                        tr.append(el('td', 'py-3 pr-4 text-[11px] text-slate-500 whitespace-nowrap', l.time), el('td', 'py-3 pr-4 text-xs font-bold text-slate-700', l.user), actionTd,
+                        const userTd = el('td', 'py-3 pr-4');
+                        userTd.append(el('p', 'text-xs font-bold text-slate-700', l.name || l.user));
+                        if (l.role) userTd.append(el('p', 'text-[11px] text-slate-400', '@' + l.user + ' \u00b7 ' + l.role));
+                        tr.append(el('td', 'py-3 pr-4 text-[11px] text-slate-500 whitespace-nowrap', l.time), userTd, actionTd,
                                   el('td', 'py-3 pr-4 text-xs text-slate-600', l.description), el('td', 'py-3 text-[11px] text-slate-400 whitespace-nowrap', l.ip || '-'));
                         body.append(tr);
                     });
@@ -992,6 +1018,7 @@
                 editing = userOf(btn);
                 $('editFullName').value = editing.full_name;
                 $('editUsername').value = editing.username;
+                $('editRoleAdmin').hidden = editing.role !== 'Admin';   // nobody else can become an Admin
                 $('editRole').value = editing.role;
                 $('editRole').disabled = editing.self;
                 $('editRoleNote').classList.toggle('hidden', !editing.self);

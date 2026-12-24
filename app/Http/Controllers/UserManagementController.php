@@ -17,7 +17,8 @@ use Illuminate\Validation\Rule;
  */
 class UserManagementController extends Controller
 {
-    public const ROLES = ['Staff', 'Health Worker', 'Admin', 'BHW', 'IT'];
+    /** Roles an account can be given. Not 'Admin': the system has one Admin account only. */
+    public const ROLES = ['Staff', 'Health Worker', 'BHW', 'IT'];
 
     // ---------------------------------------------------------- user accounts
 
@@ -29,10 +30,11 @@ class UserManagementController extends Controller
         $data = $request->validate([
             'username'            => ['required', 'string', 'max:50', Rule::unique('users', 'username')->ignore($userId, 'user_id')],
             'full_name'           => 'required|string|max:100',
-            'role'                => ['required', Rule::in(self::ROLES)],
+            // an account that is already the Admin may keep its role
+            'role'                => ['required', Rule::in($user->role === 'Admin' ? [...self::ROLES, 'Admin'] : self::ROLES)],
             'password'            => 'nullable|string|min:6',
             'barangay_assignment' => 'nullable|string|max:100',
-        ]);
+        ], ['role.in' => 'Please choose a valid role. Only one Admin account is allowed.']);
 
         // An Admin cannot demote themselves, so at least one Admin always remains
         if ($userId === (int) Auth::id() && $data['role'] !== $user->role) {

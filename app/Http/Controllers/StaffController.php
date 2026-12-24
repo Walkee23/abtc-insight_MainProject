@@ -259,6 +259,8 @@ class StaffController extends Controller
                 ->where('referral_id', $referral->referral_id)
                 ->update(['status' => 'Received', 'updated_at' => now()]);
 
+            Audit::log('patient_verified', "Verified BHW referral {$referral->reference_no} of {$referral->patient_name} ({$patientId})");
+
             return redirect()->route('staff.patient-verification')
                 ->with('success', $this->verifiedMessage($patientId, $returning, $caseNumber, 'Referral verified. The patient is now in Case Encoding.'));
         });
@@ -302,6 +304,8 @@ class StaffController extends Controller
         DB::table('inflow_general_particulars')
             ->where('inflow_record_id', $inflow_record_id)
             ->update(['status' => 'Verified']);
+
+        Audit::log('patient_verified', "Verified attendance of {$inflow->patient_name} ({$patientId}), queue {$inflow->queue_id}");
 
         return redirect()->route('staff.patient-verification')
             ->with('success', $this->verifiedMessage($patientId, $returning, $caseNumber, 'Patient verified and moved to Case Encoding.'));
@@ -542,6 +546,9 @@ class StaffController extends Controller
                 ]
             );
 
+            $caseNo = $biteCase->case_number ?? $caseNumber;
+            Audit::log($isComplete ? 'case_encoded' : 'case_draft', ($isComplete ? 'Completed Case Encoding' : 'Saved Case Encoding progress') . " for case #{$caseNo} of patient {$patient->patient_id}" . ($isComplete ? ' and sent it to the Health Workers' : ''));
+
             if ($isComplete) {
                 DB::table('inflow_general_particulars')
                     ->where('inflow_record_id', $inflow_record_id)
@@ -692,6 +699,8 @@ class StaffController extends Controller
         DB::table('inflow_general_particulars')
             ->where('inflow_record_id', $inflow_record_id)
             ->update(['status' => 'Verified']);
+
+        Audit::log('patient_verified', "Called and verified {$inflow->patient_name} ({$patientId}), queue {$inflow->queue_id}");
 
         return redirect()->route('staff.dashboard')
             ->with('success', $this->verifiedMessage($patientId, $returning, $caseNumber, "Patient {$inflow->patient_name} verified! Ticket removed from queue and ready for Case Encoding."));

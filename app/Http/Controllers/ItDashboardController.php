@@ -57,6 +57,8 @@ class ItDashboardController extends Controller
             'error_detail' => $r['ok'] ? null : substr($r['body'], 0, 1000),
         ]);
 
+        \App\Support\Audit::log('sms_test', 'Sent a test SMS (' . ($r['ok'] ? 'sent' : 'failed') . ')');
+
         return back()->with('status', $r['ok'] ? 'Test SMS sent.' : 'Test SMS failed. See the log below.');
     }
 
@@ -65,6 +67,8 @@ class ItDashboardController extends Controller
     {
         $n = $sms->queueDueReminders(today()->addDay());
 
+        \App\Support\Audit::log('sms_run', "Ran the dose reminders: {$n} queued");
+
         return back()->with('status', "{$n} reminder(s) queued. Make sure `php artisan queue:work` is running.");
     }
 
@@ -72,6 +76,8 @@ class ItDashboardController extends Controller
     public function runLateNow(SmsService $sms)
     {
         $n = $sms->queueLateFollowUps(today()->subDay());
+
+        \App\Support\Audit::log('sms_run', "Ran the late follow-ups: {$n} queued");
 
         return back()->with('status', "{$n} late follow-up(s) queued. Make sure `php artisan queue:work` is running.");
     }
@@ -83,6 +89,8 @@ class ItDashboardController extends Controller
 
         DB::table('sms')->where('sms_id', $smsId)->update(['status' => 'Pending', 'error_detail' => null]);
         SendSmsReminderJob::dispatch($smsId);
+
+        \App\Support\Audit::log('sms_retry', "Retried SMS #{$smsId}");
 
         return back()->with('status', "Retry queued for SMS #{$smsId}.");
     }

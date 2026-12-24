@@ -149,7 +149,11 @@ class SystemToolsController extends Controller
     private const CATEGORIES = [
         'auth' => ['login', 'login_failed', 'logout'],
         'users' => ['user_created', 'user_updated', 'user_deleted'],
-        'patients' => ['patient_deleted'],
+        'patients' => ['patient_verified', 'returning_checkin', 'philhealth_verified', 'queue_remove', 'patient_deleted'],
+        'cases' => ['case_encoded', 'case_draft', 'case_claimed', 'case_released', 'section_saved', 'visit_finalized', 'case_completed', 'case_discharged', 'import_check', 'import_cases'],
+        'referrals' => ['referral_created', 'referral_printed'],
+        'sms' => ['sms_test', 'sms_run', 'sms_retry'],
+        'reports' => ['report_exported'],
         'backup' => ['backup_manual', 'backup_auto', 'backup_failed', 'backup_deleted', 'backup_downloaded', 'backup_settings'],
         'forecast' => ['forecast_saved'],
     ];
@@ -165,31 +169,42 @@ class SystemToolsController extends Controller
 
         foreach (preg_split('/\s+/', trim((string) $request->query('q', '')), -1, PREG_SPLIT_NO_EMPTY) as $term) {
             $like = '%' . addcslashes($term, '%_\\') . '%';
-            $query->where(fn ($q) => $q->where('username', 'like', $like)->orWhere('description', 'like', $like)->orWhere('action', 'like', $like)->orWhere('ip_address', 'like', $like));
+            $query->where(fn ($q) => $q->where('username', 'like', $like)->orWhere('description', 'like', $like)->orWhere('action', 'like', $like)->orWhere('ip_address', 'like', $like)
+                ->orWhereIn('user_id', DB::table('users')->select('user_id')->where('full_name', 'like', $like)->orWhere('role', 'like', $like)));
         }
 
         return $query;
     }
 
-    private function auditRow(object $row): array
+    private function auditRow(object $row, $users): array
     {
+        $user = $users[$row->user_id] ?? null;   // null: a deleted account, a patient or the system
+
         return [
             // stored in the app timezone; shown in Asia/Manila
             'time' => Carbon::parse($row->created_at, config('app.timezone'))->setTimezone(self::TZ)->format('M d, Y g:i A'),
             'user' => $row->username ?: 'Unknown',
+            'name' => $user->full_name ?? null,
+            'role' => $user->role ?? null,
             'action' => $row->action,
             'description' => $row->description,
             'ip' => $row->ip_address,
         ];
     }
 
+    private function auditUsers()
+    {
+        return DB::table('users')->get(['user_id', 'full_name', 'role'])->keyBy('user_id');
+    }
+
     public function auditLogs(Request $request): JsonResponse
     {
         $this->admin();
         $page = $this->auditQuery($request)->paginate(10)->withQueryString();
+        $users = $this->auditUsers();
 
         return response()->json([
-            'logs' => collect($page->items())->map(fn ($r) => $this->auditRow($r))->all(),
+            'logs' => collect($page->items())->map(fn ($r) => $this->auditRow($r, $users))->all(),
             'page' => $page->currentPage(),
             'last_page' => $page->lastPage(),
             'total' => $page->total(),
@@ -199,13 +214,14 @@ class SystemToolsController extends Controller
     public function exportAuditLogs(Request $request)
     {
         $this->admin();
-        $rows = $this->auditQuery($request)->limit(5000)->get()->map(fn ($r) => $this->auditRow($r));
+        $users = $this->auditUsers();
+        $rows = $this->auditQuery($request)->limit(5000)->get()->map(fn ($r) => $this->auditRow($r, $users));
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Time (Asia/Manila)', 'User', 'Action', 'Details', 'IP address']);
+            fputcsv($out, ['Time (Asia/Manila)', 'User', 'Name', 'Role', 'Action', 'Details', 'IP address']);
             foreach ($rows as $r) {
-                fputcsv($out, [$r['time'], $r['user'], $r['action'], $r['description'], $r['ip']]);
+                fputcsv($out, [$r['time'], $r['user'], $r['name'], $r['role'], $r['action'], $r['description'], $r['ip']]);
             }
             fclose($out);
         }, 'audit-logs-' . now(self::TZ)->format('Ymd-His') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);

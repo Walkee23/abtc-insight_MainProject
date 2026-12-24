@@ -68,10 +68,10 @@ Route::prefix('admin')->middleware('admin')->group(function () {
         $request->validate([
             'username'            => 'required|string|max:50|unique:users,username',
             'full_name'           => 'required|string|max:100',
-            'role'                => 'required|string',
+            'role'                => ['required', \Illuminate\Validation\Rule::in(UserManagementController::ROLES)],
             'password'            => 'required|min:6',
             'barangay_assignment' => 'nullable|string|max:100',
-        ]);
+        ], ['role.in' => 'Please choose a valid role. Only one Admin account is allowed.']);
 
         DB::table('users')->insert([
             'username'            => $request->username,

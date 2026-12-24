@@ -119,6 +119,8 @@ class BhwController extends Controller
             throw $e;
         }
 
+        \App\Support\Audit::log('referral_created', "Submitted referral {$referenceNo} for {$request->input('patient_name')}");
+
         // Go to the dashboard and show the success pop-up
         return redirect()->route('bhw.dashboard')->with('new_referral', [
             'id'           => $referralId,
@@ -140,6 +142,8 @@ class BhwController extends Controller
         if (!$referral) {
             return redirect()->route('bhw.dashboard')->with('error', 'Referral not found.');
         }
+
+        \App\Support\Audit::log('referral_printed', "Opened the print slip of referral {$referral->reference_no}");
 
         // 2. Generate the QR code using the actual column name: $referral->reference_no
         $qrOptions = new QROptions([

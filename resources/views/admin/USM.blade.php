@@ -829,7 +829,7 @@
                         }
                         clearTimeout(timer);
                         try {
-                            const data = await api(b.download, { method: 'DELETE' });
+                            const data = await api(b.delete, { method: 'DELETE' });
                             renderBackups(data.backups);
                             toast(data.message);
                         } catch (e) { toast(e.message, false); renderBackups(backups); }

@@ -296,6 +296,7 @@ class AdminController extends Controller
     {
         [$from, $to] = $this->complianceDates($request);
         $type = $request->query('type') === 'pep' ? 'pep' : 'sms';
+        \App\Support\Audit::log('report_exported', 'Exported the ' . ($type === 'pep' ? 'PEP compliance list' : 'SMS logs') . ' (' . ($from ?? 'start') . ' to ' . ($to ?? 'today') . ')');
         $filename = ($type === 'pep' ? 'pep_compliance_' : 'sms_logs_') . now()->format('Ymd_His') . '.csv';
 
         // stop spreadsheet apps from running a cell that starts with = + - @ as a formula

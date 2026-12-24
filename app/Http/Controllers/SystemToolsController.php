@@ -39,6 +39,7 @@ class SystemToolsController extends Controller
             'modified' => $f['modified']->format('M d, Y g:i A'),
             'type' => $f['type'],
             'download' => route('admin.system.backups.download', ['file' => $f['name']]),
+            'delete' => route('admin.system.backups.delete', ['file' => $f['name']]),
         ], DatabaseBackup::list());
     }
 

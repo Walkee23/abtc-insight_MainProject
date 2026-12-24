@@ -708,7 +708,7 @@ class ClinicalEncodingController extends Controller
                 'at' => \Carbon\Carbon::parse($v->date_verified),
                 'type' => 'verified',
                 'title' => 'New Case Verified',
-                'text' => $v->patient_name . ' (Cat ' . $v->category . ') is ready for clinical encoding.',
+                'text' => $v->patient_name . ' (' . $v->category . ') is ready for clinical encoding.',
             ];
         }
         $doses = $notPast($this->handedOff(DB::table('bite_section7_immunization as s7')

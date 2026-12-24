@@ -352,7 +352,7 @@
                                             </div>
                                             <div>
                                                 <span class="text-slate-400 block text-[10px]">Exposure Category</span>
-                                                <span class="font-semibold text-primary font-bold">{{ $patient->exposure_category ?? 'Cat II' }}</span>
+                                                <span class="font-semibold text-primary font-bold">{{ $patient->exposure_category ?? 'II' }}</span>
                                             </div>
                                             <div>
                                                 <span class="text-slate-400 block text-[10px]">Biting Animal</span>

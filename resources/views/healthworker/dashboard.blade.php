@@ -362,7 +362,7 @@
                                 }
                             @endphp
                             <tr class="queue-row group hover:bg-surface/50 transition-colors"
-                                data-export="{{ json_encode([$row->queue_id ?? '', $row->patient_name, $row->patient_id, $caseInfo, 'Cat ' . $row->category, $priority, $row->encoding_status]) }}">
+                                data-export="{{ json_encode([$row->queue_id ?? '', $row->patient_name, $row->patient_id, $caseInfo, $row->category, $priority, $row->encoding_status]) }}">
                                 <td class="hidden sm:table-cell py-5 pl-4 pr-5 align-middle">
                                     <span
                                         class="inline-block whitespace-nowrap text-sm font-bold {{ $priority === 'Urgent' ? 'text-blue-700 bg-blue-50' : 'text-slate-600 bg-slate-100' }} px-3 py-1 rounded-lg">{{ $row->queue_id ?? '—' }}</span>
@@ -371,7 +371,7 @@
                                     <div>
                                         <p class="text-sm font-bold text-on-surface whitespace-nowrap">{{ $row->patient_name }}</p>
                                         <p class="text-[11px] text-on-surface-variant whitespace-nowrap">ID: {{ $row->patient_id }}</p>
-                                        <p class="mt-1 text-[11px] font-semibold whitespace-nowrap {{ $row->category === 'III' ? 'text-error' : ($row->category === 'II' ? 'text-tertiary' : 'text-on-surface-variant') }}">{{ $caseInfo }} · Cat {{ $row->category }}</p>
+                                        <p class="mt-1 text-[11px] font-semibold whitespace-nowrap {{ $row->category === 'III' ? 'text-error' : ($row->category === 'II' ? 'text-tertiary' : 'text-on-surface-variant') }}">{{ $caseInfo }} · {{ $row->category }}</p>
                                     </div>
                                 </td>
                                 <td class="py-5 pr-5 align-middle">
@@ -476,7 +476,7 @@
                                 <td class="py-5 pr-5 align-middle">
                                     <p class="text-sm font-bold text-on-surface whitespace-nowrap">{{ $u->patient_name }}</p>
                                     <p class="text-[11px] text-on-surface-variant whitespace-nowrap">ID: {{ $u->patient_id }}</p>
-                                    <p class="mt-1 text-[11px] font-semibold whitespace-nowrap {{ $u->category === 'III' ? 'text-error' : ($u->category === 'II' ? 'text-tertiary' : 'text-on-surface-variant') }}">{{ $uInfo }} · Cat {{ $u->category }}</p>
+                                    <p class="mt-1 text-[11px] font-semibold whitespace-nowrap {{ $u->category === 'III' ? 'text-error' : ($u->category === 'II' ? 'text-tertiary' : 'text-on-surface-variant') }}">{{ $uInfo }} · {{ $u->category }}</p>
                                 </td>
                                 <td class="py-5 text-right pr-4 align-middle">
                                     <form method="POST" action="{{ route('healthworker.case.claim', ['bite_case_id' => $u->bite_case_id]) }}">

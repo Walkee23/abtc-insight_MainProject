@@ -360,7 +360,7 @@
                                             <input {{ $selectedCategory === $cat ? 'checked' : '' }} class="hidden peer" name="category_of_exposure" type="radio" value="{{ $cat }}" {{ $case ? '' : 'disabled' }} />
                                             <div
                                                 class="py-3 text-center rounded-lg border border-outline-variant/30 peer-checked:bg-primary-container/10 peer-checked:border-primary-container peer-checked:text-primary transition-all">
-                                                <span class="text-sm font-bold">Cat {{ $cat }}</span>
+                                                <span class="text-sm font-bold">{{ $cat }}</span>
                                             </div>
                                         </label>
                                         @endforeach

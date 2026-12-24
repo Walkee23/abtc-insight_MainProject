@@ -256,7 +256,7 @@
 <td class="px-6 py-4 font-medium">{{ $ref->patient_name }}</td>
 <td class="px-6 py-4 text-sm text-on-surface-variant">Brgy. {{ $ref->patient_barangay }}</td>
 <td class="px-6 py-4">
-<span class="px-2 py-1 rounded text-[10px] font-bold bg-error-container text-on-error-container uppercase">Cat {{ ['', 'I', 'II', 'III'][$ref->exposure_category ?? 0] ?: 'N/A' }}</span>
+<span class="px-2 py-1 rounded text-[10px] font-bold bg-error-container text-on-error-container uppercase">{{ ['', 'I', 'II', 'III'][$ref->exposure_category ?? 0] ?: 'N/A' }}</span>
 </td>
 <td class="px-6 py-4 text-right">
 <form action="{{ route('staff.verify-bhw-referral', $ref->referral_id) }}" method="POST">
